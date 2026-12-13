@@ -1,0 +1,7 @@
+{
+  "pytorch_gan_paths_with_le_minus100": 47,
+  "pytorch_gan_total_le_minus100_obs": 62,
+  "pytorch_gan_min_single_day_return": -5.171991507370735,
+  "ablation_paths_with_le_minus100": 42,
+  "ablation_min_single_day_return": -1.807343728974976
+}

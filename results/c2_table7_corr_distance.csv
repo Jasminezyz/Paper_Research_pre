@@ -1,0 +1,4 @@
+Estimator,Ours_IS_x1e3,Paper_IS_x1e3,Ours_OoS_x1e3,Paper_OoS_x1e3
+One-Factor,13.28,13.27,21.07,20.98
+Ledoit-Wolf,0.04,0.04,13.23,13.23
+PyTorch Market Generator,"1.12 [0.73, 3.78]","2.27 [0.79, 11.71]","15.79 [11.94, 37.79]","16.39 [11.60, 112.10]"

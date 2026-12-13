@@ -1,4 +1,10 @@
 .reference/
 .venv/
+checkpoints/
 __pycache__/
+*.pyc
 .DS_Store
+/PRESENTATION_GUIDE.md
+/2025_Synthetic_Data_for_Portfolios_A_Throw_of_the_Dice_Will_Never_Abolish_Chance.pdf
+/DeepLearningInFinance_Assignment1_PaperPresentation_BaruchMFE_Fall2026.pdf
+/slides/build/

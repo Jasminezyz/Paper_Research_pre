@@ -1,0 +1,650 @@
+% Build from this directory with: xelatex Group5_Synthetic_Data_for_Portfolios.tex (run twice)
+\documentclass[10pt,aspectratio=169]{beamer}
+
+\usetheme[progressbar=frametitle,numbering=fraction,sectionpage=none,block=fill]{metropolis}
+
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{appendixnumberbeamer}
+
+\setbeamersize{text margin left=0.80cm, text margin right=0.80cm}
+\setbeamerfont{alerted text}{series=\bfseries}
+\setbeamerfont{institute}{size=\small}
+\setbeamerfont{block title}{size=\small,series=\bfseries}
+\setbeamerfont{block body}{size=\small}
+\setlength{\leftmargini}{1.15em}
+\newcommand{\midsize}{\fontsize{8.5}{10.7}\selectfont}
+
+% Keep the original Metropolis title layout cleanly within the 16:9 frame (zero vbox overflow)
+\makeatletter
+\setbeamertemplate{title page}{
+  \begin{minipage}[b][\dimexpr\paperheight-14pt\relax]{\textwidth}
+    \vfill
+    \ifx\inserttitle\@empty\else\usebeamertemplate*{title}\fi
+    \ifx\insertsubtitle\@empty\else\usebeamertemplate*{subtitle}\fi
+    \usebeamertemplate*{title separator}
+    \ifx\beamer@shortauthor\@empty\else\usebeamertemplate*{author}\fi
+    \ifx\insertinstitute\@empty\else\usebeamertemplate*{institute}\fi
+    \ifx\insertdate\@empty\else\usebeamertemplate*{date}\fi
+    \vfill
+    \vspace*{1mm}
+  \end{minipage}
+}
+
+% Subtle muted speaker tag right-aligned inside the Metropolis frametitle bar
+\newcommand{\speakertag}{}
+\newcommand{\setspeaker}[1]{\renewcommand{\speakertag}{#1}}
+
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{beamercolorbox}[%
+      wd=\paperwidth,%
+      sep=0pt,%
+      leftskip=\metropolis@frametitle@padding,%
+      rightskip=\metropolis@frametitle@padding,%
+    ]{frametitle}%
+    \metropolis@frametitlestrut@start%
+    \insertframetitle%
+    \hfill%
+    {\scriptsize\normalfont\color{white!68!mDarkTeal}\speakertag}%
+    \nolinebreak%
+    \metropolis@frametitlestrut@end%
+  \end{beamercolorbox}%
+  \usebeamertemplate*{progress bar in head/foot}%
+}
+\makeatother
+
+\newcommand{\exhibit}[3][\textheight]{%
+  \centering
+  {\footnotesize\bfseries #2\par}%
+  \vspace{0.25em}%
+  \includegraphics[width=\linewidth,height=#1,keepaspectratio]{#3}%
+}
+
+\newcommand{\compactdisplay}{%
+  \setlength{\abovedisplayskip}{3pt}%
+  \setlength{\belowdisplayskip}{3pt}%
+  \setlength{\abovedisplayshortskip}{2pt}%
+  \setlength{\belowdisplayshortskip}{2pt}%
+}
+
+\newcommand{\airylist}{\setlength{\itemsep}{4.5pt}\setlength{\parskip}{0pt}}
+\newcommand{\medlist}{\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}}
+\newcommand{\subhead}[1]{{\small\bfseries\color{mDarkTeal}#1}\par\vspace{3pt}}
+
+\title{Synthetic Data for Portfolios}
+\subtitle{A Throw of the Dice Will Never Abolish Chance\\
+{\small Cetingoz \& Lehalle (2025/2026), \texttt{arXiv:2501.03993}}}
+\author{Jiaheng Han \and Tian Tian \and Hao Wang \and Yuzhuo (Jasmine) Zhou}
+\institute{Master of Financial Engineering, Baruch College, CUNY}
+\date{Deep Learning in Finance $\cdot$ Group 5 (GANs) $\cdot$ Fall 2026}
+
+\begin{document}
+
+\maketitle
+
+% =========================================================================
+% SLIDE 2: AGENDA (SINGLE-LINE BULLETS ONLY, ZERO UNEXPLAINED JARGON)
+% =========================================================================
+\setspeaker{}
+\begin{frame}{Agenda}
+  \midsize
+  \vspace{0.35cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \subhead{1. The Problem \hfill {\normalfont\scriptsize\color{black!55} Hao Wang}}
+      \begin{itemize}\airylist
+        \item Synthetic markets \& small-sample limits
+        \item GANs vs.\ portfolio optimization paradox
+      \end{itemize}
+
+      \vspace{0.75cm}
+      \subhead{2. Method \& Paper Findings \hfill {\normalfont\scriptsize\color{black!55} Jiaheng Han}}
+      \begin{itemize}\airylist
+        \item PCA factor model \& GAN architecture
+        \item Standard checks vs.\ long--short collapse
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \subhead{3. Our PyTorch Implementation \hfill {\normalfont\scriptsize\color{black!55} Jasmine Zhou}}
+      \begin{itemize}\airylist
+        \item PyTorch reproduction \& long--short diagnosis
+        \item What didn't work \& lessons learned
+      \end{itemize}
+
+      \vspace{0.75cm}
+      \subhead{4. Critique \& Verdict \hfill {\normalfont\scriptsize\color{black!55} Tian Tian}}
+      \begin{itemize}\airylist
+        \item Eigenspectrum, factor drift \& risk gaps
+        \item Vulnerabilities \& GANs to Diffusion
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 3: PART 1 — WHY SYNTHETIC DATA & THE SMALL-SAMPLE LIMIT
+% =========================================================================
+\setspeaker{Hao Wang}
+\begin{frame}{Part 1: Why Synthetic Markets \& the Small-Sample Limit}
+  \midsize
+  \begin{itemize}\airylist
+    \item \textbf{Authors' intended uses}: \alert{stress-testing} extreme scenarios, \alert{risk estimation} (Value-at-Risk), extreme-loss \alert{portfolio optimization}, and tuning downstream portfolio algorithms.
+    \item \textbf{Why standard tools fall short}: parametric Monte Carlo struggles on high-dimensional equity markets ($d = 433$) with fat tails, volatility clustering, and leverage effects.
+    \item \textbf{Core financial constraint}: returns are non-stationary with limited history ($n = 3{,}020$ daily observations over 12 years)---far smaller than typical deep learning datasets.
+  \end{itemize}
+
+  \vspace{0.15cm}
+  \begin{block}{Fundamental Limit: More Synthetic Data Cannot Remove Small-Sample Bias}
+    \compactdisplay
+    \[
+      \lim_{\tilde{n} \to \infty} \mathbb{P}\!\left(|U_{\tilde{n}} - \theta| \le b\right) = 0
+      \qquad \text{whenever initial learning bias } |\tilde{\theta}_n - \theta| > b.
+    \]
+  \end{block}
+
+  \vspace{0.14cm}
+  \begin{itemize}\medlist
+    \item Drawing $\tilde{n} \to \infty$ synthetic observations only concentrates U-statistics $U_{\tilde{n}}$ (e.g., sample means, covariances) around the \alert{biased} learned value $\tilde{\theta}_n$---\emph{``a throw of the dice will never abolish chance.''}
+    \item \textbf{Practical rule}: keep synthetic sample size comparable to historical data ($\tilde{n} \sim n$).
+  \end{itemize}
+\end{frame}
+
+% =========================================================================
+% SLIDE 4: PART 1 — THE PORTFOLIO CONSTRUCTION PARADOX
+% =========================================================================
+\begin{frame}{Part 1: The Portfolio Construction Paradox}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \footnotesize
+      \begin{itemize}\medlist
+        \item \textbf{Portfolio optimization relies on $\bm{\Sigma}^{-1}$}: in principal component (PC) space, Markowitz weights $v_k$ scale expected returns $y_k$ inversely by variance $\lambda_k$:
+        \compactdisplay
+        \[
+          \mathbf{w}^* \propto \bm{\Sigma}^{-1}\bm{\mu}
+          \;\;\Longrightarrow\;\;
+          v_k \propto \frac{y_k}{\lambda_k}.
+        \]
+        \item \textbf{What portfolios care about}: \alert{low-variance PCs} (small $\lambda_k$) are heavily amplified---especially in \textbf{long--short portfolios} that largely hedge out market exposure (PC1).
+        \item \textbf{What standard GANs learn}: usual distribution losses (e.g., Wasserstein) prioritize \alert{high-variance PCs} first and neglect small directions.
+        \item \textbf{The paradox}: standard GANs care least about the exact directions portfolio construction cares about most.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \centering
+      {\footnotesize\bfseries Toy MLP WGAN: Accurate Covariance $\neq$ Accurate Portfolio\par}%
+      \vspace{0.25em}%
+      \includegraphics[width=\linewidth,height=0.53\textheight,keepaspectratio,trim=0 0 0 18pt,clip]{../results/fig2_wgan_paradox.png}
+      \vspace{0.22em}
+      {\footnotesize
+        \textbf{Left (Covariance error)}: drops \alert{$\sim 50\times$} by epoch 200---looks well-trained on standard statistical metrics.\\[2pt]
+        \textbf{Right (Weights error)}: \textbf{HRP} (orange, Hierarchical Risk Parity, no $\bm{\Sigma}^{-1}$) converges; \textbf{MinVar} (green, long-only MinVar, sensitive to small $\lambda_k$) \alert{worsens} over epochs 100--300.
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 5: PART 2 — DATA SPLIT & PCA FACTOR DECOMPOSITION (DERIVATION ORDER)
+% =========================================================================
+\setspeaker{Jiaheng Han}
+\begin{frame}{Part 2: Data Split \& PCA Factor Decomposition}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \subhead{1. Data Split (433 S\&P 500 Daily Returns)}
+      \midsize
+      \begin{itemize}\medlist
+        \item \textbf{In-sample (2010--21, $T=3{,}020$ days)}: fit all parameters (PCA, clusters, GANs, residuals), then \alert{freeze}.
+        \item \textbf{Out-of-sample (2022--24, 605 days)}: held-out future benchmark---never refit (432 common stocks; 1 stock missing in test).
+      \end{itemize}
+
+      \vspace{0.18cm}
+      \subhead{2. PCA \& Marchenko--Pastur (MP) Selection}
+      \midsize
+      \begin{itemize}\medlist
+        \item Standardize 2010--21 returns ($\bar{\mathbf{X}}$) and run PCA on the $433\times 433$ correlation matrix ($d = 433$).
+        \item Keep only eigenvalues above the \textbf{Marchenko--Pastur} pure-noise bound:
+        \compactdisplay
+        \[
+          \lambda_+ = \left(1 + \sqrt{d/T}\right)^2 \approx \mathbf{1.90}.
+        \]
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \subhead{3. Resulting Split: 16 Factors + 433 Residuals}
+      \midsize
+      \begin{itemize}\medlist
+        \item Exactly \alert{16 eigenvalues exceed $\lambda_+$} (capturing \alert{59\%} of total variance) $\Rightarrow$ keep these 16 factors ($\mathbf{F}_{1:16}$).
+        \item Subtracting the 16-factor component leaves \alert{433 stock-level residuals} ($\mathbf{Z}$):
+        \compactdisplay
+        \[
+          \bar{\mathbf{X}} = \mathbf{F}_{1:16}\mathbf{P}_{1:16}^\top + \mathbf{Z},
+          \quad
+          \mathbf{Z} = \bar{\mathbf{X}} - \mathbf{F}_{1:16}\mathbf{P}_{1:16}^\top.
+        \]
+      \end{itemize}
+
+      \vspace{0.14cm}
+      \subhead{4. Role of Each Component}
+      \midsize
+      \begin{itemize}\medlist
+        \item \textbf{16 factors ($\mathbf{F}_{1:16}$)}: carry cross-asset correlation, volatility clustering \& leverage $\Rightarrow$ modeled by GANs.
+        \item \textbf{433 residuals ($\mathbf{Z}$)}: near-zero cross-correlation, fat-tailed $\Rightarrow$ modeled by Student-$t$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 6: PART 2 — HANDLING THE 16 FACTORS & RESIDUALS (FIXING PART 1)
+% =========================================================================
+\begin{frame}{Part 2: Handling the 16 Factors \& Residuals}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.36cm,
+    box/.style={draw=mDarkTeal, rounded corners=2pt, align=center, font=\scriptsize,
+                minimum height=8.8mm, text width=28.5mm, fill=black!3},
+    gan/.style={box, fill=orange!10, draw=mLightBrown, thick},
+    arr/.style={-{Latex[length=2mm]}, semithick, mDarkTeal}
+  ]
+    \node[box] (s1) {\textbf{1. PCA + MP Cutoff}\\ {\tiny 433 stocks $\to$ 16 PCs (59\% var)}};
+    \node[box, right=of s1] (s2) {\textbf{2. Scale \& Cluster}\\ {\tiny Unit variance + Ward 3-Cluster}};
+    \node[gan, right=of s2] (s3) {\textbf{3. 3$\times$ 1D TCN-GANs}\\ {\tiny Train 63d windows; gen.\ full paths}};
+    \node[box, right=of s3] (s4) {\textbf{4. Reconstruct}\\ {\tiny Project $\mathbf{P}_{1:16}^\top$ + Student-$t$ $\tilde{\mathbf{Z}}$}};
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+  \end{tikzpicture}
+
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \subhead{16 Factors: Fixing Both Part 1 Pitfalls}
+      \midsize
+      \begin{itemize}\medlist
+        \item \textbf{Unit-variance scaling} ($\bar{\mathbf{F}}_{:,k} = \mathbf{F}_{:,k}/\sqrt{\lambda_k}$): equalizes all 16 PCs to address the \alert{$\bm{\Sigma}^{-1}$ variance paradox} across the retained factors.
+        \item \textbf{Ward hierarchical clustering}: groups similar factors (PC1 alone + 2 clusters) to share \alert{3 TCN-GANs}, cutting the parameter-to-data ratio.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \subhead{433 Residuals \& Exact Inputs / Outputs}
+      \midsize
+      \begin{itemize}\medlist
+        \item \textbf{Residuals $\mathbf{Z}$}: fitted with \textbf{433 independent univariate Student-$t$} distributions (i.i.d.\ daily draws).
+        \item \textbf{Input $\to$ Output}: independent Gaussian noise per factor $\to$ synthetic factors $\tilde{\mathbf{F}}$ + Student-$t$ noise $\tilde{\mathbf{Z}}$ $\to$ \textbf{433 daily returns $\tilde{\mathbf{X}}$}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.11cm}
+  \begin{block}{Market Reconstruction (Frozen: $\hat{\bm{\mu}}, \hat{\bm{\sigma}}, \mathbf{P}_{1:16}, \lambda_{1:16}$; Learned: 3 TCN-GANs $\to \tilde{\mathbf{F}}$, Student-$t \to \tilde{\mathbf{Z}}$)}
+    \compactdisplay
+    {\small
+    \[
+      \tilde{\mathbf{X}} = \left(\sum_{k=1}^{16}\sqrt{\lambda_k}\,\tilde{\mathbf{F}}_{:,k}\,\mathbf{P}_{:,k}^\top + \tilde{\mathbf{Z}}\right)\odot\hat{\bm{\sigma}} + \hat{\bm{\mu}}
+      \quad {\scriptsize\text{(then batch mean/std matched to Train)}}
+    \]
+    }
+  \end{block}
+\end{frame}
+
+% =========================================================================
+% SLIDE 7: PART 2 — TCN-GAN OBJECTIVE, MODIFICATIONS & KEY ASSUMPTIONS
+% =========================================================================
+\begin{frame}{Part 2: TCN-GAN Objective, Modifications \& Key Assumptions}
+  \compactdisplay
+  {\small
+  \[
+    \min_{\Theta_g}\max_{\Theta_d}\;
+    \mathbb{E}_{\Xi}\!\big[\log d(\Xi,\Theta_d)\big]
+    + \mathbb{E}_{\boldsymbol{\epsilon}}\!\big[\log\!\big(1 - d(g(\boldsymbol{\epsilon},\Theta_g),\Theta_d)\big)\big]
+  \]
+  }
+  {\centering\scriptsize\color{black!65} Paper Eq.\ 14 minimax BCE on 63-day factor windows $\Xi \in \mathbb{R}^{63}$; code uses standard non-saturating $g$ loss $-\mathbb{E}[\log d(g(\boldsymbol{\epsilon}))]$.\par}
+
+  \vspace{0.08cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \subhead{Modifications over QuantGAN}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+        \item \textbf{Scale to 433 stocks}: extends QuantGAN (Wiese et al., 2020) via 16 PCA factors.
+        \item \textbf{Unit-variance scaling}: equalizes factor variances to counter the $\bm{\Sigma}^{-1}$ paradox.
+        \item \textbf{3-cluster sharing}: pools similar factors into 3 shared GANs to cut parameters.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \subhead{1D Dilated Causal TCN (Temporal Conv.\ Net)}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+        \item \textbf{Architecture}: 6 causal Conv1D blocks, $k=(1,2,2,2,2,2)$, dilations $(1,1,2,4,8,16) \Rightarrow$ \alert{63-day receptive field}.
+        \item \textbf{Non-autoregressive}: generates full multi-year paths in one forward pass.
+        \item \textbf{Training}: Adam (D LR $= 10\times$ G) + \alert{Spectral Norm.}; fixed 25k--50k steps (no stopping rule).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.04cm}
+  \begin{block}{Four Built-In Assumptions (Tested in Part 4 Critique)}
+    \footnotesize
+    (1) \textbf{Static PCA loadings} across 2010--24 \qquad
+    (2) \textbf{Independent sampling} across the 16 factors \\[2pt]
+    (3) \textbf{i.i.d.\ stock residuals} $\mathbf{Z}$ \qquad\qquad\qquad\;\,
+    (4) \textbf{63-day memory} suffices for factor dynamics
+  \end{block}
+\end{frame}
+
+% =========================================================================
+% SLIDE 8: PART 2 — PAPER'S RESULTS: STANDARD METRICS PASS (FULL-WIDTH TABLE)
+% =========================================================================
+\begin{frame}{Part 2: Paper's Results --- Conventional Checks Pass}
+  \begin{center}
+    \scriptsize
+    \setlength{\tabcolsep}{4.5pt}
+    \renewcommand{\arraystretch}{1.24}
+    \begin{tabular}{@{}lclc@{}}
+      \toprule
+      \textbf{What Is Checked} & \textbf{Paper GAN} & \textbf{Baseline or Real Market} & \textbf{Result} \\
+      \midrule
+      Single-stock distribution (OoS $W_1$, $\downarrow$)$^\dagger$ & \alert{2.26} & Gaussian: 2.69 $\;\cdot\;$ Student-$t$: 2.40 & \textbf{Beats both} \\
+      432-stock correlations (OoS MSE, $\downarrow$)$^\dagger$ & \alert{16.4} & 1-Factor: 21.0 $\;\cdot\;$ Ledoit--Wolf: 13.2 & \textbf{Near Ledoit--Wolf} \\
+      Equal-weighted Sharpe (vs.\ 2010--21) & \alert{1.09} & Real Train: 1.08 {\tiny(2022--24 Test: 0.33)} & \textbf{Matches history} \\
+      EW daily tail risk (VaR$_{99}$ / ES$_{99}$) & \textbf{3.3\% / 4.8\%} & Real Train: 3.2\% / 4.8\% & \textbf{Matches tail risk} \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  {\centering\scriptsize\color{black!60}$^\dagger$OoS = out-of-sample (2022--24); 1-Wasserstein ($W_1$) \& correlation MSE $\times 10^3$ ($\downarrow$ lower is better); ES$_{99}$ = 99\% Expected Shortfall.\par}
+
+  \vspace{0.14cm}
+  \subhead{Key Takeaways}
+  \footnotesize
+  \begin{itemize}\medlist
+    \item \textbf{Realistic marginals \& correlations}: beats Gaussian and Student-$t$ out-of-sample and approaches Ledoit--Wolf shrinkage while generating dynamic rolling correlations.
+    \item \textbf{Historical portfolio risk matched}: accurately reproduces 2010--21 equal-weighted Sharpe and 99\% tail risk (no model trained on 2010--21 can foresee the 2022--24 regime shift).
+    \item \textbf{Sets up the twist}: on every conventional evaluation metric, the generator looks remarkably realistic---until tested on a long--short strategy next.
+  \end{itemize}
+\end{frame}
+
+% =========================================================================
+% SLIDE 9: PART 2 — PAPER'S TWIST: LONG-SHORT FAILS & BASELINE FAIRNESS
+% =========================================================================
+\begin{frame}{Part 2: Paper's Twist --- Long--Short Fails \& Baseline Fairness}
+  \subhead{5-Day Mean-Reversion (Long Bottom 20\% / Short Top 20\%, Daily Rebal., 1d Lag)}
+  \vspace{0.08cm}
+  \begin{center}
+    \footnotesize
+    \setlength{\tabcolsep}{5pt}
+    \renewcommand{\arraystretch}{1.26}
+    \begin{tabular}{@{}lcccc@{}}
+      \toprule
+      \textbf{Annualized Sharpe} & \textbf{Real Train (2010--21)} & \textbf{Real Test (2022--24)} & \textbf{63-Day Block Bootstrap} & \textbf{Paper GAN} \\
+      \midrule
+      Long-Only & 1.15 & 0.67 & 1.09 & 1.02 \\
+      \textbf{Long--Short} & \textbf{0.75} & \textbf{0.77} & \textbf{0.70} & \alert{0.08} \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+
+  \vspace{0.12cm}
+  \subhead{Key Message \& Are the Baselines Fair?}
+  \midsize
+  \begin{itemize}\airylist
+    \item \textbf{The twist}: Long-only tracks history (driven by PC1), but equal-dollar long--short largely reduces market exposure and \textbf{5-day Sharpe median collapses from 0.75 to \alert{0.08}} (wide 95\% CI $[-0.46, 0.83]$).
+    \item \textbf{63-day Block Bootstrap --- Fair \& strong baseline}: resamples 63-day historical blocks, matching the TCN's 63-day memory while preserving exact cross-sectional dynamics.
+    \item \textbf{Other baselines}: Ledoit--Wolf is a fair covariance benchmark; univariate Gaussian and Student-$t$ are weak marginal-only baselines.
+  \end{itemize}
+\end{frame}
+
+% =========================================================================
+% SLIDE 10: PART 3 — OUR PYTORCH REPRODUCTION FROM SCRATCH
+% =========================================================================
+\setspeaker{Yuzhuo (Jasmine) Zhou}
+\begin{frame}{Part 3: Our PyTorch Reproduction From Scratch}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.51\textwidth}
+      \subhead{Implementation \& Training Trade-Off}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+        \item \textbf{Built in PyTorch}: toy WGAN, PCA/Ward, and 3$\times$ TCN-GANs on 2010--24 splits.
+        \item \textbf{Faster budget (6k--8k steps, $4\times$ LR)}: cuts training ($\sim$20 min vs.\ $\sim$2 hr) while matching marginals, correlations, Sharpe, and VaR$_{99}$.
+        \item \textbf{Trade-off}: under-fits \alert{extreme tails} (Kurtosis) and \alert{volatility clustering} (likely needs slower, longer runs).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \vspace{0.18cm}
+      \scriptsize
+      \setlength{\tabcolsep}{2.4pt}
+      \renewcommand{\arraystretch}{1.18}
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Key Benchmark} & \textbf{Paper GAN} & \textbf{Our PyTorch} \\
+        \midrule
+        OoS Marginals ($W_1$, $\times 10^3$) & 2.26 & \textbf{2.21} \\
+        OoS Correlation MSE ($\times 10^3$) & 16.4 & \textbf{15.8} \\
+        Equal-Weighted Sharpe & 1.09 & \textbf{1.08} \\
+        EW Daily VaR$_{99}$ & 3.3\% & \textbf{3.1\%} \\
+        EW Exc.\ Kurt.\ / Vol.\ Clust. & 11.4 / 1.26 & \alert{2.6 / 0.28} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.01cm}
+  \centering
+  \includegraphics[width=0.98\linewidth, height=0.36\textheight, keepaspectratio]{../results/fig_ew_portfolio_diagnostics.png}\\[-1pt]
+  {\scriptsize\color{black!65} Blue = 100 PyTorch GAN paths (left: paths \& median; mid/right: mean \& 95\% band); black/red circles = real data.\par}
+\end{frame}
+
+% =========================================================================
+% SLIDE 11: PART 3 — DIAGNOSING THE LONG-SHORT COLLAPSE
+% =========================================================================
+\begin{frame}{Part 3: Diagnosing the Long--Short Collapse}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \subhead{Two Findings Beyond the Paper}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+        \item \textbf{Mean-return collapse}: authors' L/S drops \textbf{+11.2\%} (Train) $\to$ \alert{+0.9\%}; Long (\alert{$-5.1$~pp}) \& Short (\alert{$-5.1$~pp}) fall equally (Test Short is $-3.2\%$ from 2022--24 shift).
+        \item \textbf{Residual ablation (zero GAN error)}: \textbf{16 real PCs} + i.i.d.\ Student-$t$ residuals \alert{halve L/S Sharpe (0.75 $\to$ 0.36)}, isolating residual modeling as a major driver.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \vspace{0.10cm}
+      \scriptsize
+      \setlength{\tabcolsep}{1.6pt}
+      \renewcommand{\arraystretch}{1.14}
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{5-Day Reversal} & \textbf{Long Ret} & \textbf{Short PnL} & \textbf{L/S Sharpe} \\
+        \midrule
+        Real Train (2010--21) & +26.0\% & -14.8\% & \textbf{0.75} \\
+        Real Test (2022--24) & +15.0\% & -3.2\% & \textbf{0.77} \\
+        \textbf{Ablation: Real PCs + i.i.d.\ $t$} & +22.9\% & -17.6\% & \alert{0.36} \\
+        Authors' Frozen GAN & +20.8\% & -19.9\% & \alert{0.10} \\
+        Our PyTorch TCN-GAN & +26.8\% & -14.2\% & \alert{1.29} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.02cm}
+  \centering
+  \includegraphics[width=0.98\linewidth, height=0.37\textheight, keepaspectratio]{../results/fig_reversal_ablation.png}\\[-1pt]
+  {\scriptsize\color{black!65} Left: 5d L/S Sharpe (95\% CI; frozen GAN = 0.10 vs.\ paper 0.08). Middle: leg returns. Right: Sharpe vs.\ $h$ (5 live runs).\par}
+\end{frame}
+
+% =========================================================================
+% SLIDE 12: PART 3 — WHAT DIDN'T WORK & WHAT WE LEARNED
+% =========================================================================
+\begin{frame}{Part 3: What Didn't Work \& What We Learned}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \subhead{1. Opposite Error: L/S Sharpe = \alert{1.29}}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+        \item Matching standard checks, our GAN overshot to \alert{1.29} med.\ (+12.6\% mean ret, 10.1\% mean vol) vs.\ authors' \alert{0.10} (+0.9\%, 11.9\% vol).
+        \item \textbf{Diagnostic clue}: weak negative short-lag autocorrelation in non-market factors, over lower L/S vol (10.1\% vs.\ 15.0\% real).
+        \item \textbf{Lesson}: GANs passing the same checks can diverge by \alert{$>10\times$} on L/S Sharpe.
+      \end{itemize}
+      \vspace{0.06cm}
+      \subhead{2. Training \& Pipeline Fragility}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+        \item \textbf{No stopping rule}: losses oscillate (amplified by $4\times$ LR); neither run nor paper has a stopping criterion.
+        \item \textbf{PCA sign ambiguity}: flipping $\pm\mathbf{p}_k$ flips skewness (and signed leverage), altering Ward's 3-cluster grouping (ours: PC1+PC4 merged).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      {\footnotesize\bfseries PyTorch TCN-GAN Training Dynamics (3 Clusters)\par}%
+      \vspace{0.25em}%
+      \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio,trim=0 0 0 18pt,clip]{../results/fig_tcn_training_logs.png}
+      \vspace{0.14em}
+      {\scriptsize\color{black!65} Rows = 3 cluster GANs; columns = G/D loss (left), $W_1$ (middle), volatility clustering (right).\par}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 13: PART 4 — EIGENVALUE CUTOFF DISTORTION (2-PANEL EQUAL-LENGTH)
+% =========================================================================
+\setspeaker{Tian Tian}
+\begin{frame}{Part 4: Eigenvalue Cutoff Distortion in the Correlation Matrix}
+  \centering
+  \includegraphics[width=0.95\linewidth, height=0.45\textheight, keepaspectratio]{../results/fig_c5_eigenspectrum.png}
+
+  \vspace{0.08cm}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Cutoff discontinuity (left)}: truncating at 16 factors causes an abrupt drop from rank 16 to 17 for GAN (blue), whereas real data (black) and 63-day Block Bootstrap (orange) decay smoothly.
+    \item \textbf{Residuals are not cross-sectionally independent (right)}: equal-length ($T=3{,}020$) independent draws cap GAN ranks 17--432 (432 common; 1 stock missing in test) near $1.0$ (blue), erasing the $1.0$--$1.9$ tail caused by remaining cross-stock residual correlation.
+    \item \textbf{Implication for $\bm{\Sigma}^{-1}$}: portfolio optimizers that invert $\bm{\Sigma}$ without strong regularization can heavily amplify estimation error along these distorted small-eigenvalue directions.
+  \end{itemize}
+\end{frame}
+
+% =========================================================================
+% SLIDE 14: PART 4 — STATIC PCA PROJECTION DRIFT
+% =========================================================================
+\begin{frame}{Part 4: Static PCA Loadings Drift Outside PC1}
+  \centering
+  \includegraphics[width=0.95\linewidth, height=0.44\textheight, keepaspectratio]{../results/fig_critique_pca_drift.png}
+
+  \vspace{0.06cm}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+    \item \textbf{Left (3-yr rolling vs.\ frozen 2010--21 loadings in 432-stock space)}: \textbf{PC1} (blue) stays near \textbf{0.99}; \textbf{PC2--PC16} index cosine (red) averages \alert{0.33} (0.34 in 2024); \textbf{16D subspace overlap} (green, share of energy staying in the old 16D plane) spans \alert{0.63--0.78} (mean 0.69, 0.65 in 2024; $\pm 1$ SE shaded).
+    \item \textbf{Right (variance explained by 16 factors per period)}: frozen 2010--21 loadings (red dashed) trail local period PCA (blue) by 1.3--2.8 pp inside 2010--21 and by \alert{$-6.3$ pp} on 2022--24 (\textbf{54.3\% vs.\ 60.7\%}).
+    \item \textbf{Takeaway}: market exposure (PC1) is stable, but roughly one-quarter to one-third of the 16D factor subspace drifts outside the frozen 2010--21 basis across rolling windows.
+  \end{itemize}
+\end{frame}
+
+% =========================================================================
+% SLIDE 15: PART 4 — STRESS-TESTING FAILURES
+% =========================================================================
+\begin{frame}{Part 4: Stress-Testing --- Volatility, Residuals \& Prices}
+  \centering
+  \includegraphics[width=0.96\linewidth, height=0.44\textheight, keepaspectratio]{../results/fig_critique_factor_covol_and_residuals.png}
+
+  \vspace{0.08cm}
+  \footnotesize
+  \begin{itemize}\medlist
+    \item \textbf{Cross-factor volatility link erased (left vs.\ middle heatmaps)}: PCA makes factors linearly uncorrelated, not independent; real factors share volatility spikes (mean off-diagonal $\text{Corr}(F_i^2, F_j^2) = \mathbf{0.32}$), whereas independent GAN sampling forces \alert{0.00}---missing joint crisis volatility.
+    \item \textbf{Residuals have time dependence (right)}: Ljung--Box tests on each Train stock's squared residuals $Z_{i,t}^2$ (all 433 stocks) show \alert{69.5\%} reject temporal i.i.d.\ at lag 10 ($p < 0.05$, tall left bar; \textbf{73.9\%} at lag 5).
+    \item \textbf{Impossible negative prices ($r \le -100\%$)}: unbounded PCA + heavy-tailed Student-$t$ on unclipped simple returns (not log returns) gives drops below $-100\%$ in \alert{38\%} of authors' / \alert{47\%} of our paths (min \alert{$-518\%$}).
+  \end{itemize}
+\end{frame}
+
+% =========================================================================
+% SLIDE 16: PART 4 — VULNERABILITIES, MODERN CONTEXT & FINAL VERDICT
+% =========================================================================
+\begin{frame}{Part 4: Vulnerabilities, Modern Context \& Final Verdict}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \subhead{Key Methodological Vulnerabilities}
+      \footnotesize
+      \begin{itemize}\airylist
+        \item \textbf{Survivorship \& look-ahead}: 2023 S\&P 500 constituents backfilled to 2010 omit delisted firms, biasing Train return (+19.9\%) upward and understating left-tail risk.
+        \item \textbf{Zero transaction costs}: fine as a frictionless probe, but downstream tuning ignores turnover/borrow costs---penalizing high-turnover short horizons ($h=5$) more than longer ones.
+        \item \textbf{Regime \& memory limits}: trained on a 2010--21 bull market (Sharpe 1.08 vs.\ 0.33 OoS); 63-day memory truncates multi-quarter cycles.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \subhead{Modern Context: GANs $\to$ Diffusion}
+      \footnotesize
+      \begin{itemize}\airylist
+        \item High-dimensional financial generation is shifting toward \textbf{Diffusion Models}: stable non-adversarial denoising loss avoids GAN stopping instability and supports joint modeling without frozen PCA.
+        \item \textbf{Enduring contribution}: the small-sample limit and $\bm{\Sigma}^{-1}$ paradox remain fundamental constraints even for Diffusion.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.25cm}
+  \begin{alertblock}{Final Verdict}
+    \footnotesize
+    Strong cautionary theory and evaluation blueprint: plausible for equal-weighted / long-only risk checks, \textbf{but unreliable for the long--short tuning and joint crisis stress-testing tasks evaluated here.}
+  \end{alertblock}
+\end{frame}
+
+% =========================================================================
+% APPENDIX / BACKUP SLIDES (FOR Q&A ONLY)
+% =========================================================================
+\appendix
+\setspeaker{}
+
+% BACKUP A1: EXTENDED DIAGNOSTICS
+\begin{frame}{Backup A1: Extended Diagnostics (Stylized Facts \& 33 Horizons)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth, height=0.39\textheight, keepaspectratio]{../results/fig_c1_structural_diagnostics.png}\\[0.10cm]
+      \includegraphics[width=\linewidth, height=0.28\textheight, keepaspectratio]{../results/fig_c2_marginals_and_corr.png}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \exhibit[0.58\textheight]{Full 33-Horizon Reversal Boxplots ($h=1,3,\dots,65$)}{../results/fig_c4_reversal_boxplots_full.png}
+      \vspace{0.15em}
+      {\scriptsize\color{black!65} Real 16 PCs + i.i.d.\ Student-$t$ ablation (middle) collapses across all 33 horizons.\par}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% BACKUP A2: ANTICIPATED Q&A NOTES & ERRATA
+\begin{frame}{Backup A2: Anticipated Q\&A --- Intraday Data, \S5.2 \& Code Errata}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \subhead{Q1: Can Intraday Data Fix Small Samples?}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+        \item \textbf{No (Merton, 1980)}: finer sampling improves covariance, but does \alert{not} increase effective sample size for expected returns $\bm{\mu}$ or crisis regimes over a fixed 12-year span.
+        \item Adds intraday U-shaped volatility, overnight jumps, and Epps effect (intraday correlation decay).
+      \end{itemize}
+      \vspace{0.08cm}
+      \subhead{Q2: Why a 63-Day Receptive Field?}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+        \item One trading quarter captures short/medium volatility clustering with modest parameters, but truncates multi-quarter cycles.
+      \end{itemize}
+      \vspace{0.08cm}
+      \subhead{Q3: Paper \S5.2 Regurgitative Training}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+        \item Retrains a second GAN on one synthetic sample from the first GAN and compares strategy curves against the known first generator: a \emph{necessary} identifiability test (not sufficient for real-market accuracy); omitted to focus GPU scope on \S5.1.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \subhead{Verified Paper-vs.-Code Discrepancies}
+      \footnotesize
+      \begin{enumerate}\medlist
+        \item \textbf{Rescaling typo}: paper prints $\lambda_k$; unit variance requires $\sqrt{\lambda_k}$ (as implemented in authors' code).
+        \item \textbf{Unit label}: marginal $W_1$ table caption prints $\times 10^4$, but numeric values are $\times 10^3$.
+        \item \textbf{Toy WGAN split bug}: authors' notebook evaluates targets on 100\% of data instead of the 90\% train split.
+        \item \textbf{Training config}: paper states 50k steps for all clusters; code runs 25k / 50k / 25k with undocumented Spectral Normalization.
+        \item \textbf{Missing test stock}: ticker \texttt{PEAK} is all-NaN in the 2022--24 test set; dropping it shifts GAN Sharpe by 0.0002 (Train/Bootstrap by 0.0065).
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}

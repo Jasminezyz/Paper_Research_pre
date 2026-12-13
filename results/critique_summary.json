@@ -1,0 +1,18 @@
+{
+  "pca_train_var_explained": 0.5894,
+  "pca_oos_frozen_var_explained": 0.5434,
+  "pca_oos_local_var_explained": 0.6067,
+  "pca_oos_gap_pp": 6.33,
+  "rolling_last_subspace_overlap": 0.6522,
+  "rolling_last_pc1_cosine": 0.988,
+  "rolling_last_pc2_to_16_mean_cosine": 0.3436,
+  "real_factor_covol_offdiag_mean": 0.3199,
+  "syn_factor_covol_offdiag_mean": -0.0002,
+  "real_crisis_coexceed_ge3_2sigma_pct": 7.15,
+  "syn_crisis_coexceed_ge3_2sigma_pct": 4.29,
+  "real_crisis_coexceed_ge2_3sigma_pct": 3.21,
+  "syn_crisis_coexceed_ge2_3sigma_pct": 1.16,
+  "ljungbox_lag5_reject_p005_pct": 73.9,
+  "ljungbox_lag10_reject_p005_pct": 69.5,
+  "ljungbox_lag10_reject_p001_pct": 65.1
+}
